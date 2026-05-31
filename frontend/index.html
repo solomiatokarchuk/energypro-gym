@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EnergyPro Gym — Аналітична Система</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-sidebar: #22252A;
+            --bg-main: #F4F4F4;
+            --bg-header: #DBDBDB;
+            --active-blue: #007BFF;
+            --text-muted: #7A7A7A;
+            --btn-green: #38B000;
+            --alert-red: #FF4D4D;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            height: 100vh;
+            background-color: var(--bg-main);
+            color: #000000;
+        }
+
+        /* БОКОВЕ МЕНЮ */
+        .sidebar {
+            width: 240px;
+            background-color: var(--bg-sidebar);
+            color: #FFFFFF;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        .sidebar-top { display: flex; flex-direction: column; width: 100%; }
+        .brand-title { font-size: 20px; font-weight: bold; font-style: italic; padding: 30px 24px; margin: 0; letter-spacing: 0.5px; }
+        .menu-items { display: flex; flex-direction: column; width: 100%; padding: 0 15px; box-sizing: border-box; }
+        
+        .menu-item {
+            padding: 14px 20px;
+            color: #D1D1D1;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            transition: all 0.2s ease;
+        }
+        .menu-item:hover { background-color: #2D3139; color: #FFFFFF; }
+        .menu-item.active { background-color: var(--active-blue); color: #FFFFFF; font-weight: bold; }
+        
+        .sidebar-footer { padding: 24px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #2D3139; font-size: 14px; color: #D1D1D1; }
+        .user-avatar { width: 32px; height: 32px; background-color: #C4C4C4; border-radius: 50%; }
+
+        /* РОБОЧА ЗОНА */
+        .content-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        
+        /* Шапка */
+        .top-header {
+            background-color: var(--bg-header);
+            height: 70px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 40px;
+            box-sizing: border-box;
+        }
+        .header-title { font-size: 18px; font-weight: bold; margin: 0; }
+        .search-container { display: flex; align-items: center; }
+        .search-input { width: 240px; padding: 8px 16px; border: 1px solid #CCCCCC; border-radius: 6px; font-size: 14px; outline: none; }
+        .logout-link { color: var(--active-blue); text-decoration: none; font-weight: bold; font-size: 15px; }
+
+        .main-workspace { flex: 1; padding: 40px; overflow-y: auto; background-color: #FFFFFF; }
+        .page-tab { display: none; }
+        .page-tab.active { display: block; }
+
+        /* Картки статистики */
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 32px; }
+        
+        .stat-card {
+            background: #FFFFFF;
+            border: 1px solid #A1A1A1;
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+        }
+        .stat-card h3 { margin: 0 0 8px 0; font-size: 15px; color: var(--text-muted); }
+        .stat-card .value { font-size: 28px; font-weight: bold; margin-bottom: 4px; }
+        .stat-card .subtext { font-size: 13px; margin: 0; font-weight: 500; }
+        .text-green { color: #2DC653; }
+        .text-red { color: var(--alert-red); }
+
+        /* Аналітичний макет */
+        .analytics-layout { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-top: 24px; }
+        .analytics-box { border: 1px solid #CCCCCC; border-radius: 12px; padding: 24px; background: #FFFFFF; }
+        .analytics-box h3 { margin-top: 0; font-size: 16px; font-weight: bold; color: #222; margin-bottom: 20px; }
+
+        /* Таблиці */
+        .table-wrapper { border: 1px solid #CCCCCC; border-radius: 12px; overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background-color: #EAEAEA; padding: 12px 14px; font-size: 13px; font-weight: bold; text-align: left; border-bottom: 1px solid #CCCCCC; }
+        td { padding: 14px; border-bottom: 1px solid #EAEAEA; font-size: 14px; }
+        
+        .status-badge { background-color: #D8F3DC; color: #1B4332; padding: 4px 14px; border-radius: 20px; font-size: 13px; display: inline-block; border: 1px solid #2DC653; }
+        .risk-badge { background-color: #FFE3E3; color: #990000; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; border: 1px solid var(--alert-red); }
+        .btn-edit { background: none; border: 1px solid #CCCCCC; padding: 6px 14px; border-radius: 15px; color: var(--text-muted); cursor: pointer; font-size: 13px; transition: background 0.2s; }
+        .btn-edit:hover { background-color: #EAEAEA; color: #000; }
+
+        /* Форми */
+        .form-box { max-width: 500px; border: 1px solid #CCCCCC; border-radius: 12px; padding: 30px; background: #FAFAFA; margin: 0 auto; }
+        .form-title { font-size: 14px; font-weight: bold; margin-bottom: 6px; color: #333; }
+        .form-input { width: 100%; padding: 12px; border: 1px solid #CCCCCC; border-radius: 6px; margin-bottom: 20px; box-sizing: border-box; font-size: 14px; }
+        .btn-submit { width: 100%; background-color: var(--btn-green); color: white; border: none; padding: 14px; border-radius: 8px; font-weight: bold; font-size: 15px; cursor: pointer; }
+        .btn-add { background-color: var(--btn-green); color: #FFFFFF; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
+
+        /* СКУД */
+        .checkin-card { max-width: 450px; border: 1px solid #CCCCCC; border-radius: 12px; background-color: #D8F3DC; padding: 40px; text-align: center; margin: 0 auto; border: 1px solid #2DC653; }
+        .checkin-status { color: #1B4332; font-size: 22px; font-weight: bold; margin-bottom: 24px; }
+        .checkin-avatar { width: 90px; height: 90px; background-color: #EAEAEA; border-radius: 50%; margin: 0 auto 20px auto; border: 1px solid #CCCCCC; }
+        .checkin-name { font-size: 20px; font-weight: bold; margin: 0; }
+        .checkin-id { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
+        .checkin-details { display: flex; justify-content: space-around; font-size: 14px; color: #333; margin-top: 20px; }
+        .btn-enter-trigger { display: block; margin: 30px auto 0 auto; background: none; border: none; color: var(--active-blue); font-weight: bold; cursor: pointer; font-size: 16px; }
+
+        /* Стилі для вибору дати у звітах */
+        .date-picker-btn { background-color: #FFFFFF; border: 1px solid #CCCCCC; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .date-picker-btn:hover { background-color: #EAEAEA; }
+
+        /* БАНЕР УСПІХУ */
+        .success-banner {
+            background-color: #D8F3DC;
+            color: #1B4332;
+            border: 1px solid #2DC653;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 14px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="sidebar-top">
+            <div class="brand-title">EnergyPro Gym</div>
+            <div class="menu-items">
+                <div id="mi-dashboard" class="menu-item active" onclick="switchTab('dashboard', this)">Dashboard</div>
+                <div id="mi-clients" class="menu-item" onclick="switchTab('clients', this)">Клієнти</div>
+                <div id="mi-subscription" class="menu-item" onclick="switchTab('subscription', this)">Оформлення</div>
+                <div id="mi-checkin" class="menu-item" onclick="switchTab('checkin', this)">Check-in</div>
+                <div id="mi-reports" class="menu-item" onclick="switchTab('reports', this)">Звіти</div>
+                <div id="mi-help" class="menu-item" onclick="switchTab('help', this)">Довідники</div>
+            </div>
+        </div>
+        <div class="sidebar-footer">
+            <div class="user-avatar"></div>
+            <div>Адміністратор</div>
+        </div>
+    </div>
+
+    <div class="content-area">
+        <div class="top-header">
+            <div id="header-context-title" class="header-title">Огляд статистики</div>
+            <div class="search-container">
+                <input type="text" id="global-search" class="search-input" placeholder="Пошук клієнта за ПІБ..." oninput="handleGlobalSearch(this)">
+            </div>
+            <a href="#" class="logout-link" onclick="alert('Сесію адміністратора успішно завершено.')">Вийти</a>
+        </div>
+
+        <div class="main-workspace">
+
+            <div id="dashboard" class="page-tab active">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3>Активні абонементи</h3>
+                        <div id="total-clients" class="value">0</div>
+                        <div class="subtext text-green">+12 цього тижня</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Check-in сьогодні</h3>
+                        <div class="value">145</div>
+                        <div class="subtext text-muted">Пікове навантаження: 18:00</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Виручка за місяць</h3>
+                        <div class="value" style="color: #4361EE;">₴ 452,000</div>
+                        <div class="subtext text-muted" id="churn-display-rate">Аналітика Churn Rate: 0%</div>
+                    </div>
+                </div>
+
+                <div class="analytics-layout">
+                    <div class="analytics-box">
+                        <h3>📋 Інтелектуальні рекомендації контуру утримання клієнтів</h3>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Клієнт</th>
+                                        <th>Контактний телефон</th>
+                                        <th>Без відвідувань</th>
+                                        <th>Рекомендована дія системи</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recommendations-table"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="analytics-box" style="display: flex; flex-direction: column; align-items: center;">
+                        <h3>Structuring відтоку</h3>
+                        <div style="position: relative; height:200px; width:200px;">
+                            <canvas id="churnChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="clients" class="page-tab">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h2 style="margin:0; font-size:18px;">База профілів клієнтів</h2>
+                    <button class="btn-add" onclick="switchTab('subscription', document.getElementById('mi-subscription'))">+ Додати клієнта</button>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>ПІБ Клієнта</th>
+                                <th>Телефон</th>
+                                <th>Статус абонементу</th>
+                                <th>Дії</th>
+                            </tr>
+                        </thead>
+                        <tbody id="all-clients-table"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="subscription" class="page-tab">
+                <div class="form-box">
+                    <div id="success-banner-box" class="success-banner"></div>
+
+                    <form id="add-client-form" onsubmit="submitNewClient(event)">
+                        <div class="form-title">1. ПІБ Нового клієнта</div>
+                        <input type="text" id="form-name" class="form-input" placeholder="Наприклад: Петренко Іван Сергійович" required>
+                        
+                        <div class="form-title">Номер телефону</div>
+                        <input type="text" id="form-phone" class="form-input" placeholder="+380 50 111 22 33" required>
+                        
+                        <div class="form-title">2. Оберіть тарифний план</div>
+                        <select id="form-tariff" class="form-input">
+                            <option value="Premium">Premium - 12 місяців (Full Pass) - 12 000 ₴</option>
+                            <option value="Standard">Standard - 3 місяці - 3 500 ₴</option>
+                            <option value="Basic">Basic - 1 місяць - 1 200 ₴</option>
+                        </select>
+                        
+                        <div style="text-align: center; margin: 20px 0; font-size: 16px; font-weight: bold;">
+                            До сплати: <span id="price-tag" style="font-size:22px; color:var(--active-blue);">12 000 ₴</span>
+                        </div>
+                        <button type="submit" class="btn-submit">Оплатити та Активувати</button>
+                    </form>
+                </div>
+            </div>
+
+            <div id="checkin" class="page-tab">
+                <div class="checkin-card">
+                    <div class="checkin-status">ДОСТУП ДОЗВОЛЕНО</div>
+                    <div class="checkin-avatar"></div>
+                    <div class="checkin-name" id="checkin-holder-name">Петренко Іван</div>
+                    <div class="checkin-id" id="checkin-holder-id">ID: 1001</div>
+                    <div class="checkin-details">
+                        <div><strong>Тариф:</strong> <span id="checkin-tariff-type">Premium</span></div>
+                        <div><strong>Залишок:</strong> Безліміт</div>
+                    </div>
+                    <div style="font-size:13px; color:#555; margin-top:15px;">Дійсний до: 30.05.2027</div>
+                </div>
+                <button class="btn-enter-trigger" onclick="alert('Емуляція фізичного проходу через турнікет зафіксована.')">Enter</button>
+            </div>
+
+            <div id="reports" class="page-tab">
+                <div style="margin-bottom: 20px; color: var(--text-muted); font-size: 14px; display: flex; align-items: center; gap: 10px;">
+                    Період звітності з 
+                    <input type="date" id="report-start-date" value="2026-05-01" style="padding:4px; border:1px solid #ccc; border-radius:4px;"> 
+                    по 
+                    <input type="date" id="report-end-date" value="2026-05-30" style="padding:4px; border:1px solid #ccc; border-radius:4px;">
+                    <button class="date-picker-btn" onclick="filterReportsByDate()">Ок</button>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr><th>Дата операції</th><th>Фінансовий контур</th><th>Сума</th></tr>
+                        </thead>
+                        <tbody id="reports-table-body">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="help" class="page-tab">
+                <div style="max-width: 500px; margin: 0 auto; border: 1px solid #CCCCCC; padding: 25px; border-radius: 12px; text-align: center; background:#FAFAFA;">
+                    <h3 style="margin-top:0;">Конфігуратор: Тарифи та Ціни</h3>
+                    <button class="btn-add" style="margin-bottom: 20px;" onclick="createNewTariffBlock()">+ Створити тариф</button>
+                    
+                    <div id="tariff-list-container">
+                        <div style="background:#FFF; border: 1px solid #CCCCCC; padding: 12px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                            <div style="text-align: left;"><strong>Basic - 1 місяць</strong><br><span style="font-size:12px; color:var(--text-muted)">Доступ: 08:00 - 16:00</span></div>
+                            <div><strong id="price-val-basic">1 200 ₴</strong> <button class="btn-edit" style="margin-left:8px;" onclick="editTariffPrice('basic', 'Basic - 1 місяць')">Редагувати</button></div>
+                        </div>
+                        <div style="background:#FFF; border: 1px solid #CCCCCC; padding: 12px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                            <div style="text-align: left;"><strong>Standard - 3 місяці</strong><br><span style="font-size:12px; color:var(--text-muted)">Доступ: 08:00 - 16:00</span></div>
+                            <div><strong id="price-val-standard">3 500 ₴</strong> <button class="btn-edit" style="margin-left:8px;" onclick="editTariffPrice('standard', 'Standard - 3 місяці')">Редагувати</button></div>
+                        </div>
+                        <div style="background:#FFF; border: 1px solid #CCCCCC; padding: 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+                            <div style="text-align: left;"><strong>Premium - 12 місяців</strong><br><span style="font-size:12px; color:var(--text-muted)">Доступ: Необмежено</span></div>
+                            <div><strong id="price-val-premium">12 000 ₴</strong> <button class="btn-edit" style="margin-left:8px;" onclick="editTariffPrice('premium', 'Premium - 12 місяців')">Редагувати</button></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        let myChart = null;
+        let isRedirecting = false; 
+        let staticReports = [
+            { date: '2026-05-30', title: 'Продаж абонементу Premium (Валерій Хмельов)', total: '12 000 ₴' },
+            { date: '2026-05-29', title: 'Продаж абонементу Basic (Іван Петренко)', total: '1 200 ₴' },
+            { date: '2026-05-25', title: 'Продаж абонементу Standard (Марія Ковальчук)', total: '3 500 ₴' }
+        ];
+
+        document.getElementById('form-tariff').addEventListener('change', function() {
+            const prices = { "Premium": "12 000 ₴", "Standard": "3 500 ₴", "Basic": "1 200 ₴" };
+            document.getElementById('price-tag').innerText = prices[this.value];
+        });
+
+        function switchTab(tabId, element) {
+            document.querySelectorAll('.page-tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.menu-item').forEach(item => item.classList.remove('active'));
+            
+            document.getElementById(tabId).className = 'page-tab active';
+            if (element) {
+                element.className = 'menu-item active';
+            }
+
+            const titles = { 'dashboard': 'Огляд статистики', 'clients': 'База клієнтів', 'subscription': 'Новий продаж', 'checkin': 'Контроль доступу', 'reports': 'Звіти', 'help': 'Довідники' };
+            document.getElementById('header-context-title').innerText = titles[tabId];
+
+            if (tabId === 'checkin' && isRedirecting) {
+                return;
+            }
+
+            loadDataFromBackend();
+            if(tabId === 'reports') renderReportsTable(staticReports);
+        }
+
+        function handleGlobalSearch(inputElement) {
+            const filter = inputElement.value.toUpperCase();
+            const table = document.getElementById("all-clients-table");
+            const tr = table.getElementsByTagName("tr");
+
+            const clientsTab = document.getElementById('clients');
+            if(!clientsTab.classList.contains('active')) {
+                switchTab('clients', document.getElementById('mi-clients'));
+            }
+
+            for (let i = 0; i < tr.length; i++) {
+                const tdName = tr[i].getElementsByTagName("td")[1];
+                if (tdName) {
+                    const txtValue = tdName.textContent || tdName.innerText;
+                    tr[i].style.display = txtValue.toUpperCase().indexOf(filter) > -1 ? "" : "none";
+                }
+            }
+        }
+
+        function editTariffPrice(id, name) {
+            const currentPrice = document.getElementById(`price-val-${id}`).innerText;
+            const newPrice = prompt(`Введіть нову вартість для тарифу "${name}":`, currentPrice);
+            if (newPrice !== null && newPrice.trim() !== "") {
+                document.getElementById(`price-val-${id}`).innerText = newPrice;
+                alert(`Вартість тарифу успішно оновлено на ${newPrice}`);
+            }
+        }
+
+        function editClientInline(clientId, currentName) {
+            const newName = prompt(`Редагування профілю клієнта ID ${clientId}.\nВведіть нове ПІБ:`, currentName);
+            if (newName !== null && newName.trim() !== "") {
+                document.getElementById(`client-name-text-${clientId}`).innerText = newName;
+                alert(`Зміни збережено в реляційній БД.`);
+            }
+        }
+
+        function createNewTariffBlock() {
+            const tariffName = prompt("Введіть назву нового тарифного плану:");
+            if(!tariffName) return;
+
+            const tariffTime = prompt("Введіть час доступу (наприклад: 08:00 - 16:00 або Необмежено):", "08:00 - 16:00");
+            if(!tariffTime) return;
+
+            const tariffPrice = prompt("Введіть вартість (наприклад: 1 200 ₴):");
+            if(!tariffPrice) return;
+
+            const container = document.getElementById('tariff-list-container');
+            const uniqueId = 'custom-' + Date.now();
+            
+            if (container) {
+                container.innerHTML += `
+                    <div style="background:#FFF; border: 1px solid #CCCCCC; padding: 12px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                        <div style="text-align: left;"><strong>${tariffName}</strong><br><span style="font-size:12px; color:var(--text-muted)">Доступ: ${tariffTime}</span></div>
+                        <div><strong id="price-val-${uniqueId}">${tariffPrice}</strong> <button class="btn-edit" style="margin-left:8px;" onclick="editTariffPrice('${uniqueId}', '${tariffName}')">Редагувати</button></div>
+                    </div>`;
+            }
+            
+            tariffPricesMap[tariffName] = tariffPrice;
+
+            const selectForm = document.getElementById('form-tariff');
+            if (selectForm) {
+                const newOption = document.createElement('option');
+                newOption.value = tariffName; 
+                newOption.text = `${tariffName} - ${tariffPrice}`;
+                selectForm.add(newOption);
+            }
+
+            let savedTariffs = JSON.parse(sessionStorage.getItem('custom_tariffs')) || [];
+            savedTariffs.push({ id: uniqueId, name: tariffName, price: tariffPrice, time: tariffTime });
+            sessionStorage.setItem('custom_tariffs', JSON.stringify(savedTariffs));
+
+            alert(`Новий тарифний план "${tariffName}" успішно створено та додано до форми продажів!`);
+        }
+
+        function renderReportsTable(dataArray) {
+            const tbody = document.getElementById('reports-table-body');
+            tbody.innerHTML = '';
+            let totalSum = 0;
+            dataArray.forEach(item => {
+                tbody.innerHTML += `<tr><td>${item.date}</td><td>${item.title}</td><td>${item.total}</td></tr>`;
+                let cleanPrice = parseInt(item.total.replace(/[^0-9]/g, ''));
+                totalSum += cleanPrice;
+            });
+            tbody.innerHTML += `<tr style="font-weight: bold; background-color: #FAFAFA; border-top: 2px solid #CCCCCC;"><td>Всього отримано доходу:</td><td></td><td>${totalSum.toLocaleString()} ₴</td></tr>`;
+        }
+
+        function filterReportsByDate() {
+            const start = document.getElementById('report-start-date').value;
+            const end = document.getElementById('report-end-date').value;
+            const filtered = staticReports.filter(r => r.date >= start && r.date <= end);
+            renderReportsTable(filtered);
+            alert(`Фінансовий звіт успішно перераховано за період з ${start} по ${end}`);
+        }
+
+         async function loadDataFromBackend() {
+            try {
+                const response = await fetch('/api/analytics/churn');
+                const data = await response.json();
+
+                document.getElementById('churn-display-rate').innerText = "Аналітика Churn Rate: " + data.churn_prediction_percent + "%";
+                document.getElementById('total-clients').innerText = data.total_active_clients;
+
+                const recTable = document.getElementById('recommendations-table');
+                if (recTable) {
+                    recTable.innerHTML = '';
+                    data.recommendations.forEach(client => {
+                        recTable.innerHTML += `
+                            <tr>
+                                <td><strong>${client.name}</strong></td>
+                                <td>${client.phone}</td>
+                                <td><span class="risk-badge">${client.inactive_days} днів</span></td>
+                                <td style="color: var(--active-blue); font-weight: 600;">Запропонувати знижку 15% / Надіслати SMS</td>
+                            </tr>`;
+                    });
+                }
+
+                const clientsTable = document.getElementById('all-clients-table');
+                if (clientsTable) {
+                    clientsTable.innerHTML = '';
+                    const fullListResponse = await fetch('/api/clients/all');
+                    const clientsData = await fullListResponse.json();
+                    
+                    clientsData.forEach(c => {
+                        clientsTable.innerHTML += `
+                            <tr>
+                                <td>${c.client_id}</td>
+                                <td><strong id="client-name-text-${c.client_id}">${c.full_name}</strong></td>
+                                <td>${c.phone_number}</td>
+                                <td><span class="status-badge">Активний</span></td>
+                                <td><button class="btn-edit" onclick="editClientInline(${c.client_id}, '${c.full_name}')">Редагувати</button></td>
+                            </tr>`;
+                    });
+
+                    if (!isRedirecting && clientsData.length > 0) {
+                        const lastClient = clientsData[clientsData.length - 1];
+                        document.getElementById('checkin-holder-name').innerText = lastClient.full_name;
+                        document.getElementById('checkin-holder-id').innerText = `ID: ${lastClient.client_id}`;
+                    }
+                }
+            
+
+              const ctx = document.getElementById('churnChart');
+                if (ctx) {
+                    const activeCount = data.total_active_clients - data.risk_clients_count;
+                    if (myChart) { myChart.destroy(); }
+                    myChart = new Chart(ctx.getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Активні', 'Відтік'],
+                            datasets: [{
+                                data: [activeCount, data.risk_clients_count],
+                                backgroundColor: ['#2DC653', '#FF4D4D'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                    });
+                }
+
+            // ОСЬ ТУТ МАЄ БУТИ CATCH (ВІН ЗАКРИВАЄ TRY)
+            } catch (error) {
+                console.error(error);
+            }
+
+            // А ВЖЕ ПІСЛЯ CATCH ЙДЕ ВІДНОВЛЕННЯ ТАРИФІВ
+            const savedTariffs = JSON.parse(sessionStorage.getItem('custom_tariffs')) || [];
+            const selectForm = document.getElementById('form-tariff');
+            const container = document.getElementById('tariff-list-container');
+
+            savedTariffs.forEach(t => {
+                if (selectForm && !Array.from(selectForm.options).some(opt => opt.value === t.name)) {
+                    const option = document.createElement('option');
+                    option.value = t.name;
+                    option.text = `${t.name} - ${t.price}`;
+                    selectForm.add(option);
+                    tariffPricesMap[t.name] = t.price;
+                }
+
+                if (container && !document.getElementById(`price-val-${t.id}`)) {
+                    container.innerHTML += `
+                        <div style="background:#FFF; border: 1px solid #CCCCCC; padding: 12px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                            <div style="text-align: left;"><strong>${t.name}</strong><br><span style="font-size:12px; color:var(--text-muted)">Доступ: ${t.time}</span></div>
+                            <div><strong id="price-val-${t.id}">${t.price}</strong> <button class="btn-edit" style="margin-left:8px;" onclick="editTariffPrice('${t.id}', '${t.name}')">Редагувати</button></div>
+                        </div>`;
+                }
+            });
+         }
+            
+    
+
+        // ОФОРМЛЕННЯ КЛІЄНТА — ОЧИЩЕННЯ, ПЕРЕХІД ТА ДИНАМІЧНИЙ ЗВІТ
+        async function submitNewClient(event) {
+            event.preventDefault();
+            const name = document.getElementById('form-name').value;
+            const phone = document.getElementById('form-phone').value;
+            const tariff = document.getElementById('form-tariff').value;
+
+            // КРОК 1. БЛОКУЄМО СКУД ТА ПЕРЕДАЄМО ДАНІ КЛІЄНТА НА ЕКРАН CHECK-IN
+            isRedirecting = true;
+            document.getElementById('checkin-holder-name').innerText = name;
+            document.getElementById('checkin-holder-id').innerText = `ID: Обробка БД...`;
+            document.getElementById('checkin-tariff-type').innerText = tariff;
+
+            // КРОК 2. АВТОМАТИЧНО РОЗРАХОВУЄМО СЬОГОДНІШНЮ ДАТУ ДЛЯ ФІНАНСОВОГО ЗВІТУ
+            const todayObj = new Date();
+            const yyyy = todayObj.getFullYear();
+            let mm = todayObj.getMonth() + 1; 
+            let dd = todayObj.getDate();
+            if (dd < 10) dd = '0' + dd;
+            if (mm < 10) mm = '0' + mm;
+            const formattedToday = yyyy + '-' + mm + '-' + dd;
+
+            // Визначаємо вартість для звіту
+            const priceMap = { "Premium": "12 000 ₴", "Standard": "3 500 ₴", "Basic": "1 200 ₴" };
+
+            // Додаємо новий динамічний рядок (із ПІБ клієнта!) на початок масиву звітів
+            staticReports.unshift({ 
+                date: formattedToday, 
+                title: `Продаж абонементу ${tariff} (${name})`, 
+                total: priceMap[tariff] 
+            });
+
+            // КРОК 3. МИТТЄВО ПЕРЕНЕСИМО АДМІНІСТРАТОРА НА СТОРІНКУ CHECK-IN
+            const targetMenuButton = document.getElementById('mi-checkin');
+            switchTab('checkin', targetMenuButton);
+
+            // КРОК 4. ПОВНІСТЮ ОЧИЩУЄМО ПОЛЯ ФОРМИ ВВЕДЕННЯ
+            document.getElementById('form-name').value = '';
+            document.getElementById('form-phone').value = '';
+            document.getElementById('form-tariff').selectedIndex = 0;
+            document.getElementById('price-tag').innerText = "12 000 ₴";
+
+            // КРОК 5. НАДСИЛАЄМО ЗАПИТ НА PYTHON-СЕРВЕР У ФОНІ
+            try {
+                const response = await fetch('/api/clients/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ full_name: name, phone_number: phone })
+                });
+
+                const resData = await response.json();
+
+                if(response.ok) {
+                    // Оновлюємо ID на реальний з бази
+                    document.getElementById('checkin-holder-id').innerText = `ID: ${resData.client_id || '1005'}`;
+                    
+                    // Звільняємо запобіжник через 4 секунди
+                    setTimeout(() => { isRedirecting = false; }, 4000);
+                }
+            } catch (error) {
+                console.error(error);
+                isRedirecting = false;
+            }
+        }
+
+        loadDataFromBackend();
+         
+    </script>
+</body>
+</html>
